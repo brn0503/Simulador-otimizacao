@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Embalagens</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 700px; margin: 20px auto; padding: 0 12px; color: #222; }
+  h1 { font-size: 1.4rem; }
+  .caixa { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin: 12px 0; }
+  label { display: block; margin: 8px 0 2px; font-size: .9rem; }
+  input { padding: 4px; width: 100%; box-sizing: border-box; }
+  .resultado { background: #f3f3f3; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+  canvas { width: 100%; height: 240px; }
+</style>
+</head>
+<body>
+
+<h1>Simulador de Embalagens</h1>
+<p>Encontra as dimensões que gastam menos material para um volume fixo.<br></p>
+
+<div class="caixa">
+  <h2>1. Volume da caixa</h2>
+  <label>Volume V (cm³): <b id="txtV">3000</b></label>
+  <input id="V" type="range" min="500" max="10000" step="100" value="3000">
+  <div class="resultado">Lado ótimo a* = ∛V: <b id="resA"></b></div>
+  <div class="resultado">Área mínima A* = 6·V^(2/3): <b id="resArea"></b></div>
+  <canvas id="grafico"></canvas>
+</div>
+
+<div class="caixa">
+  <h2>2. Compare com a sua caixa</h2>
+  <label>Comprimento x (cm)</label><input id="x" type="number" value="20">
+  <label>Largura y (cm)</label><input id="y" type="number" value="15">
+  <label>Altura z (cm)</label><input id="z" type="number" value="10">
+  <div class="resultado">Volume da sua caixa: <b id="resVol"></b></div>
+  <div class="resultado">Área da sua caixa: <b id="resAreaSua"></b></div>
+  <div class="resultado">Um cubo com o mesmo volume economiza: <b id="resEco"></b></div>
+</div>
+
+<script>
+// ---------- Funções do modelo ----------
+function area(a, V) { return 2 * a * a + 4 * V / a; }   // A(a) = 2a² + 4V/a
+
+function formatar(n, casas) {                             // 1234.5 -> "1.234,5"
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+}
+
+// ---------- Gráfico de A(a) ----------
+function desenhar(V) {
+  const c = document.getElementById('grafico');
+  c.width = c.clientWidth; c.height = c.clientHeight;
+  const g = c.getContext('2d');
+  const aStar = Math.cbrt(V);
+  const x0 = aStar * 0.4, x1 = aStar * 2;                 // intervalo mostrado
+  const yMin = area(aStar, V) * 0.95, yMax = area(aStar, V) * 2;
+  const X = a => 40 + (a - x0) / (x1 - x0) * (c.width - 50);
+  const Y = A => 10 + (yMax - A) / (yMax - yMin) * (c.height - 35);
+
+  g.strokeStyle = '#999';                                  // eixos
+  g.beginPath(); g.moveTo(40, 10); g.lineTo(40, c.height - 25); g.lineTo(c.width - 10, c.height - 25); g.stroke();
+  g.fillStyle = '#444'; g.font = '11px Arial';
+  g.fillText('lado a (cm)', c.width / 2 - 25, c.height - 6);
+  g.fillText('área', 4, 20);
+
+  g.strokeStyle = '#0b6e4f'; g.lineWidth = 2; g.beginPath();   // curva
+  for (let a = x0; a <= x1; a += (x1 - x0) / 200) {
+    const y = Math.min(Y(area(a, V)), c.height - 25);
+    if (a === x0) g.moveTo(X(a), y); else g.lineTo(X(a), y);
+  }
+  g.stroke();
+
+  g.fillStyle = '#c2410c';                                 // ponto mínimo
+  g.beginPath(); g.arc(X(aStar), Y(area(aStar, V)), 5, 0, 7); g.fill();
+  g.fillText('mínimo', X(aStar) + 8, Y(area(aStar, V)) - 6);
+}
+
+// ---------- Atualiza a tela ----------
+function atualizar() {
+  const V = Number(document.getElementById('V').value);
+  const aStar = Math.cbrt(V);                              // a* = ∛V (obtido com A'(a) = 0)
+  document.getElementById('txtV').textContent = V;
+  document.getElementById('resA').textContent = formatar(aStar, 2) + ' cm';
+  document.getElementById('resArea').textContent = formatar(6 * Math.pow(V, 2 / 3), 1) + ' cm²';
+  desenhar(V);
+
+  const x = Number(document.getElementById('x').value);
+  const y = Number(document.getElementById('y').value);
+  const z = Number(document.getElementById('z').value);
+  const vol = x * y * z;
+  const areaSua = 2 * (x * y + x * z + y * z);
+  const areaCubo = 6 * Math.pow(vol, 2 / 3);               // cubo de mesmo volume
+  document.getElementById('resVol').textContent = formatar(vol, 0) + ' cm³';
+  document.getElementById('resAreaSua').textContent = formatar(areaSua, 1) + ' cm²';
+  document.getElementById('resEco').textContent =
+    areaSua > 0 ? formatar((areaSua - areaCubo) / areaSua * 100, 1) + '% de área' : '-';
+}
+
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', atualizar));
+window.addEventListener('resize', atualizar);
+atualizar();
+</script>
+</body>
+</html>
